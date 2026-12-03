@@ -107,7 +107,25 @@ router.post(
         },
       });
 
-      await sendInviteEmail(email, invitation.token, board.name, sender?.name);
+      try {
+        await sendInviteEmail(
+          email,
+          invitation.token,
+          board.name,
+          sender?.name
+        );
+      } catch (emailError) {
+        console.error("Failed to send invitation email ", emailError);
+        await prisma.boardInvitation
+          .delete({ where: { id: invitation.id } })
+          .catch((cleanupError) =>
+            console.error("Failed to roll back invitation ", cleanupError)
+          );
+        return res.status(502).json({
+          success: false,
+          message: "Could not send the invitation email. Please try again.",
+        });
+      }
 
       return res.status(200).json({ success: true, invitation });
     } catch (error) {
